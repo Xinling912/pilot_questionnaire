@@ -1,6 +1,28 @@
 const SUBMISSION_ENDPOINT = "https://questionnaire-d7gkuzy61a43c1a64-1445197007.ap-shanghai.app.tcloudbase.com/submitPilotResponse";
 const RESPONDENT_ID_KEY = "responsibleEduAgentPilotRespondentId";
 const LOCAL_PROGRESS_KEY = "responsibleEduAgentPilotProgress";
+const INVALID_TEXT_RESPONSES = new Set([
+  "无",
+  "没有",
+  "没",
+  "不知道",
+  "不清楚",
+  "不了解",
+  "无理由",
+  "没理由",
+  "没什么",
+  "不懂",
+  "none",
+  "no",
+  "nothing",
+  "n/a",
+  "na",
+  "idk",
+  "dontknow",
+  "don'tknow",
+  "i don't know",
+  "unknown",
+]);
 
 const screens = [
   {
@@ -259,6 +281,7 @@ print(scores)`,
 
 let state = loadState();
 let currentIndex = Math.min(state.currentIndex || 0, screens.length - 1);
+let isAdvancing = false;
 
 const screenEl = document.getElementById("screen");
 const stepLabel = document.getElementById("stepLabel");
@@ -270,30 +293,35 @@ const saveStatus = document.getElementById("saveStatus");
 render();
 
 nextButton.addEventListener("click", async () => {
+  if (isAdvancing) return;
   const screen = screens[currentIndex];
   if (!collectScreen(screen)) {
     validate();
     return;
   }
 
-  state.completedScreens = Array.from(new Set([...(state.completedScreens || []), screen.id]));
-  state.lastCompletedScreenId = screen.id;
-  state.currentScreenId = screen.id;
-  saveState();
+  isAdvancing = true;
+  nextButton.disabled = true;
 
-  if (!["welcome", "complete"].includes(screen.id)) {
-    await submitProgress(false);
+  try {
+    state.completedScreens = Array.from(new Set([...(state.completedScreens || []), screen.id]));
+    state.lastCompletedScreenId = screen.id;
+    state.currentScreenId = screen.id;
+    saveState();
+
+    if (!["welcome", "complete"].includes(screen.id)) {
+      await submitProgress(screen.id === "O");
+    }
+
+    currentIndex = Math.min(currentIndex + 1, screens.length - 1);
+    state.currentIndex = currentIndex;
+    state.currentScreenId = screens[currentIndex].id;
+    saveState();
+    render();
+  } finally {
+    isAdvancing = false;
+    validate();
   }
-
-  if (screen.id === "O") {
-    await submitProgress(true);
-  }
-
-  currentIndex = Math.min(currentIndex + 1, screens.length - 1);
-  state.currentIndex = currentIndex;
-  state.currentScreenId = screens[currentIndex].id;
-  saveState();
-  render();
 });
 
 function render() {
@@ -378,6 +406,11 @@ function renderLikert(screen) {
   screenEl.innerHTML = `
     <div class="question-title"><span class="en">${screen.title}</span><span class="cn">${screen.titleCn}</span></div>
     <table class="scale-table">
+      <colgroup>
+        <col class="col-item">
+        <col class="col-statement">
+        <col class="col-rating">
+      </colgroup>
       <thead><tr><th>Item<br>题号</th><th>Statement<br>陈述</th><th>Rating<br>评分</th></tr></thead>
       <tbody>
         ${screen.items.map(([id, en, cn]) => `
@@ -462,7 +495,7 @@ function collectScreen(screen) {
       givenOutput: screen.givenOutput || "",
       errorMessage: screen.errorMessage || "",
     };
-    return Boolean(checked) && explanation.length >= 12;
+    return Boolean(checked) && isMeaningfulText(explanation);
   }
   if (screen.type === "likert") {
     const values = {};
@@ -479,7 +512,7 @@ function collectScreen(screen) {
       values[id] = document.getElementById(id).value.trim();
     });
     state.answers[screen.id] = { values };
-    return Object.values(values).every((value) => value.length >= 12);
+    return Object.values(values).every(isMeaningfulText);
   }
   return true;
 }
@@ -487,7 +520,7 @@ function collectScreen(screen) {
 function validate() {
   const screen = screens[currentIndex];
   const valid = collectScreen(screen);
-  nextButton.disabled = screen.type === "complete" || !valid;
+  nextButton.disabled = screen.type === "complete" || !valid || isAdvancing;
   if (!valid) {
     if (screen.type === "task" || screen.type === "open") {
       validationMessage.textContent = "Please complete the choice and write a brief explanation. / 请完成选择并填写简短解释。";
@@ -500,6 +533,13 @@ function validate() {
     validationMessage.textContent = "";
   }
   saveState();
+}
+
+function isMeaningfulText(value) {
+  const raw = String(value || "").trim();
+  if (raw.length === 0) return false;
+  const normalized = raw.toLowerCase().replace(/\s+/g, "").replace(/[。.!！?？,，、]/g, "");
+  return !INVALID_TEXT_RESPONSES.has(normalized);
 }
 
 function restoreConsent() {

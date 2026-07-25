@@ -1,4 +1,4 @@
-const SUBMISSION_ENDPOINT = https://questionnaire-d7gkuzy61a43c1a64-1445197007.ap-shanghai.app.tcloudbase.com/submitPilotResponse;
+const SUBMISSION_ENDPOINT = "https://questionnaire-d7gkuzy61a43c1a64-1445197007.ap-shanghai.app.tcloudbase.com/submitPilotResponse";
 const RESPONDENT_ID_KEY = "responsibleEduAgentPilotRespondentId";
 const LOCAL_PROGRESS_KEY = "responsibleEduAgentPilotProgress";
 

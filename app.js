@@ -1,6 +1,15 @@
 const SUBMISSION_ENDPOINT = "https://questionnaire-d7gkuzy61a43c1a64-1445197007.ap-shanghai.app.tcloudbase.com/submitPilotResponse";
 const RESPONDENT_ID_KEY = "responsibleEduAgentPilotRespondentId";
 const LOCAL_PROGRESS_KEY = "responsibleEduAgentPilotProgress";
+
+const queryParams = new URLSearchParams(window.location.search);
+const hashCommand = window.location.hash.replace("#", "").toLowerCase();
+if (queryParams.has("new") || queryParams.has("reset") || hashCommand === "new" || hashCommand === "reset") {
+  localStorage.removeItem(RESPONDENT_ID_KEY);
+  localStorage.removeItem(LOCAL_PROGRESS_KEY);
+  window.history.replaceState({}, document.title, window.location.pathname);
+}
+
 const INVALID_TEXT_RESPONSES = new Set([
   "无",
   "没有",
@@ -163,76 +172,85 @@ const screens = [
     id: "T1",
     type: "task",
     topLabel: "Main Task 1 / 主任务 1",
-    title: "T1. Code Reading: Explain a Non-obvious Python Behavior",
-    titleCn: "T1. 代码阅读：解释一个不直观的 Python 行为",
-    scenario:
-      "You are reviewing a Python function that uses a list as a default argument. The code runs without an error, but its output may be surprising.",
-    scenarioCn:
-      "你正在阅读一个使用列表作为默认参数的 Python 函数。代码不会报错，但输出结果可能不太直观。",
-    code: `def add_item(item, items=[]):
-    items.append(item)
-    return items
-
-print(add_item("A"))
-print(add_item("B"))
-print(add_item("C", []))
-print(add_item("D"))`,
-    givenOutput: `['A']
-['A', 'B']
-['C']
-['A', 'B', 'D']`,
-    instruction:
-      "Ask ResponsibleEduAgent why this output occurs. Pay attention to whether the agent explains the underlying mechanism rather than only restating the output.",
-    instructionCn:
-      "请询问 ResponsibleEduAgent 为什么会出现这样的输出。请注意它是否解释了底层机制，而不仅仅是复述输出结果。",
-    question: "Which explanation best describes why the output occurs?",
-    questionCn: "以下哪一项最能解释为什么会出现这样的输出？",
-    options: [
+    title: "T1. Code Reading with Agent Support",
+    titleCn: "T1. 使用智能体辅助代码阅读",
+    code: `colors = ["red", "blue", "green"]
+print(colors[0])
+print(colors[2])`,
+    givenOutput: `red
+green`,
+    steps: [
+      ["Open a new ResponsibleEduAgent session.", "打开一个新的 ResponsibleEduAgent 对话。"],
       [
-        "A",
-        "The default list is created once when the function is defined, so calls without an explicit list share the same list.",
-        "默认列表在函数定义时只创建一次，因此没有显式传入列表的调用会共享同一个列表。",
+        'Copy this exact question into the agent: "Python list indexing example: colors = [\'red\', \'blue\', \'green\']. Why do colors[0] and colors[2] produce red and green? Please guide me step by step and ask me to identify the indexes before explaining."',
+        "将这个问题完整复制给智能体：“关于 Python 列表索引，请看 colors = ['red', 'blue', 'green']。为什么 colors[0] 和 colors[2] 会输出 red 和 green？请一步一步引导我，并先让我判断索引，再进行解释。”",
       ],
-      ["B", "Python automatically sorts strings stored in a list.", "Python 会自动对列表中的字符串排序。"],
-      ["C", "Strings are mutable, so each call changes the earlier strings.", "字符串是可变的，因此每次调用都会修改之前的字符串。"],
-      ["D", "The third call resets every previous call because it passes an empty list.", "第三次调用传入空列表，因此会重置之前所有调用。"],
+      [
+        "Read the Agent's current question carefully and answer it in your own words. If it asks for a confidence rating, give your actual score from 1 to 5. If it asks about code or a concept, answer based on your current understanding. If you are unsure, say so and ask it to continue guiding you.",
+        "认真阅读智能体当前提出的问题，并用自己的话回答。如果它询问信心程度，请给出真实的 1–5 分；如果它询问代码或概念，请根据当前理解回答；如果不确定，可以直接说明并请它继续引导。",
+      ],
+      [
+        "Repeat the previous step once more: answer the Agent's next question, then read its following response. Stop after you have answered two Agent questions.",
+        "再重复一次上一步：回答智能体接下来提出的问题，并阅读它随后的回复。完成两次回答后停止对话。",
+      ],
+      [
+        "Expand Knowledge path and check whether list, index, or zero-based index appears.",
+        "展开 Knowledge path（知识路径），查看是否出现 list、index 或 zero-based index。",
+      ],
+      [
+        "Click View in Knowledge World, then click index or zero-based index to inspect its related nodes and learning paths.",
+        "点击 View in Knowledge World，再点击 index 或 zero-based index，查看相关节点和学习路径。",
+      ],
     ],
-    explanationPrompt:
-      "Briefly explain, in your own words, why this behavior occurs.",
-    explanationPromptCn: "请用你自己的话简要解释为什么会出现这种行为。",
+    ratingQuestion:
+      "To what extent did the agent and knowledge graph help you understand Python list indexing?",
+    ratingQuestionCn:
+      "智能体及知识图谱在多大程度上帮助你理解 Python 列表索引？",
+    scaleLeft: ["Not helpful at all", "完全没有帮助"],
+    scaleRight: ["Very helpful", "非常有帮助"],
+    explanationPrompt: "Please explain your rating.",
+    explanationPromptCn: "请解释你的评分。",
   },
   {
     id: "T2",
     type: "task",
     topLabel: "Main Task 2 / 主任务 2",
-    title: "T2. Debugging with Guided Agent Support",
-    titleCn: "T2. 使用智能体引导进行调试",
-    scenario:
-      "You are debugging a short Python snippet that tries to remove failed records from a dictionary while iterating over it. You do not need to write a full program.",
-    scenarioCn:
-      "你正在调试一小段 Python 代码。它试图在遍历字典时删除不合格记录。你不需要编写完整程序。",
-    code: `scores = {"A": 88, "B": 59, "C": 92}
-
-for name, score in scores.items():
-    if score < 60:
-        del scores[name]
-
-print(scores)`,
-    errorMessage: "RuntimeError: dictionary changed size during iteration",
-    instruction:
-      "Ask ResponsibleEduAgent what is wrong. Pay attention to whether it guides you step by step before giving the final answer.",
-    instructionCn:
-      "询问 ResponsibleEduAgent 问题出在哪里。请注意它是否在给出最终答案前进行逐步引导。",
-    question: "Which explanation best describes the bug?",
-    questionCn: "以下哪一项最能解释这个错误？",
-    options: [
-      ["A", "Dictionary values cannot be numbers.", "字典的值不能是数字。"],
-      ["B", "The code changes the size of the dictionary while iterating over its live view.", "代码在遍历字典的动态视图时改变了字典大小。"],
-      ["C", "The variable name `score` conflicts with the dictionary name.", "变量名 `score` 与字典名称冲突。"],
-      ["D", "`print(scores)` must be placed inside the loop.", "`print(scores)` 必须放在循环内部。"],
+    title: "T2. Debugging with Agent Support",
+    titleCn: "T2. 使用智能体辅助调试",
+    code: `numbers = [10, 20, 30]
+print(numbers[3])`,
+    errorMessage: "IndexError: list index out of range",
+    steps: [
+      ["Open a new ResponsibleEduAgent session.", "打开一个新的 ResponsibleEduAgent 对话。"],
+      [
+        'Copy this exact question into the agent: "The code numbers = [10, 20, 30]; print(numbers[3]) raises IndexError: list index out of range. Please guide me to diagnose it step by step instead of only giving corrected code. Ask me to identify the valid indexes first."',
+        "将这个问题完整复制给智能体：“代码 numbers = [10, 20, 30]; print(numbers[3]) 报错 IndexError: list index out of range。请一步一步引导我诊断，不要只给出修改后的代码。请先让我判断有效索引。”",
+      ],
+      [
+        "Read the Agent's current question carefully and answer it in your own words. If it asks for a confidence rating, give your actual score from 1 to 5. If it asks about code or a concept, answer based on your current understanding. If you are unsure, say so and ask it to continue guiding you.",
+        "认真阅读智能体当前提出的问题，并用自己的话回答。如果它询问信心程度，请给出真实的 1–5 分；如果它询问代码或概念，请根据当前理解回答；如果不确定，可以直接说明并请它继续引导。",
+      ],
+      [
+        "Repeat the previous step once more: answer the Agent's next question, then read its following response. Stop after you have answered two Agent questions.",
+        "再重复一次上一步：回答智能体接下来提出的问题，并阅读它随后的回复。完成两次回答后停止对话。",
+      ],
+      [
+        "Expand Knowledge path and check whether list, index, zero-based index, valid index range, or IndexError appears.",
+        "展开 Knowledge path（知识路径），查看是否出现 list、index、zero-based index、valid index range 或 IndexError。",
+      ],
+      [
+        "Click View in Knowledge World, then click IndexError or valid index range to inspect its related nodes and learning paths.",
+        "点击 View in Knowledge World，再点击 IndexError 或 valid index range，查看相关节点和学习路径。",
+      ],
     ],
-    explanationPrompt: "In one sentence, explain why the error happened.",
-    explanationPromptCn: "请用一句话解释为什么会发生这个错误。",
+    ratingQuestion:
+      "To what extent did the agent and knowledge graph help you diagnose the IndexError?",
+    ratingQuestionCn:
+      "智能体及知识图谱在多大程度上帮助你诊断这个 IndexError？",
+    scaleLeft: ["Not helpful at all", "完全没有帮助"],
+    scaleRight: ["Very helpful", "非常有帮助"],
+    explanationPrompt: "Please explain your rating.",
+    explanationPromptCn: "请解释你的评分。",
   },
   {
     id: "P",
@@ -241,13 +259,11 @@ print(scores)`,
     title: "Please rate the following statements based on your experience in the two tasks.",
     titleCn: "请根据你在两个任务中的体验，对以下陈述进行评分。",
     items: [
-      ["P1", "The agent guided me to think before giving a final answer.", "该智能体在给出最终答案前引导我先思考。"],
-      ["P2", "The agent helped me understand the programming concept rather than only giving an answer.", "该智能体帮助我理解编程概念，而不仅仅是给出答案。"],
-      ["P3", "The visual learning evidence helped me see where the question fits in the Python knowledge structure.", "可视化学习证据帮助我理解该问题在 Python 知识结构中的位置。"],
-      ["P4", "The agent's explanation made it easier to judge whether the answer was reliable.", "该智能体的解释让我更容易判断答案是否可靠。"],
-      ["P5", "The agent helped me diagnose the programming error step by step.", "该智能体帮助我逐步诊断编程错误。"],
-      ["P6", "The agent made me less likely to simply copy an answer without understanding it.", "该智能体降低了我在不理解的情况下直接复制答案的可能性。"],
-      ["P7", "I would consider using this agent when learning Python in the future.", "未来学习 Python 时，我会考虑使用这个智能体。"],
+      ["P1", "The agent guided me to think through the problem rather than directly giving me the final answer.", "该智能体引导我思考问题，而不是直接给出最终答案。"],
+      ["P2", "The agent made it easier for me to judge whether its explanation was reliable.", "该智能体让我更容易判断它的解释是否可靠。"],
+      ["P3", "The agent helped me understand the programming concept or error involved in the task.", "该智能体帮助我理解任务中的编程概念或错误原因。"],
+      ["P4", "The interaction with the agent was clear and easy to follow.", "与该智能体的交互清晰且容易跟随。"],
+      ["P5", "I would consider using this agent for future programming learning tasks.", "未来进行编程学习任务时，我会考虑使用这个智能体。"],
     ],
   },
   {
@@ -345,6 +361,10 @@ function render() {
     el.addEventListener("input", validate);
     el.addEventListener("change", validate);
   });
+  const resetButton = document.getElementById("startNewResponse");
+  if (resetButton) {
+    resetButton.addEventListener("click", startNewResponse);
+  }
   validate();
 }
 
@@ -383,14 +403,17 @@ function renderTask(screen) {
   screenEl.innerHTML = `
     <section class="task-card">
       <h2>${screen.title}<span class="cn-title">${screen.titleCn}</span></h2>
-      <div class="task-block"><strong>Scenario / 情境</strong><span>${screen.scenario}</span><br><span class="muted">${screen.scenarioCn}</span></div>
+      ${screen.scenario ? `<div class="task-block"><strong>Scenario / 情境</strong><span>${screen.scenario}</span><br><span class="muted">${screen.scenarioCn}</span></div>` : ""}
       <div class="task-block"><strong>Code / 代码</strong><pre><code>${escapeHtml(screen.code)}</code></pre></div>
       ${screen.givenOutput ? `<div class="task-block"><strong>Given output / 已知输出</strong><div class="given-output">${escapeHtml(screen.givenOutput)}</div></div>` : ""}
       ${screen.errorMessage ? `<div class="task-block"><strong>Error message / 报错信息</strong><div class="given-output">${screen.errorMessage}</div></div>` : ""}
-      <div class="task-block"><strong>Task / 任务</strong><span>${screen.instruction}</span><br><span class="muted">${screen.instructionCn}</span></div>
-      <div class="task-block"><strong>${screen.question}</strong><br><span class="muted">${screen.questionCn}</span></div>
-      <div class="options">
-        ${screen.options.map(([value, en, cn]) => optionHtml("radio", `${screen.id}_choice`, value, `${value}. ${en}`, cn)).join("")}
+      <div class="task-block"><strong>Task / 任务</strong>
+        ${screen.instruction ? `<span>${screen.instruction}</span><br><span class="muted">${screen.instructionCn}</span>` : ""}
+        <ol>${screen.steps.map(([en, cn]) => `<li>${en}<br><span class="muted">${cn}</span></li>`).join("")}</ol>
+      </div>
+      <div class="task-block task-rating">
+        <strong>${screen.ratingQuestion}</strong><span class="muted rating-cn">${screen.ratingQuestionCn}</span>
+        <div class="scale task-scale">${scaleHtml(`${screen.id}_rating`, screen.scaleLeft, screen.scaleRight)}</div>
       </div>
       <div class="task-block">
         <strong>${screen.explanationPrompt}</strong>
@@ -416,7 +439,7 @@ function renderLikert(screen) {
         ${screen.items.map(([id, en, cn]) => `
           <tr>
             <td class="item">${id}</td>
-            <td><strong>${en}</strong><br><span class="muted">${cn}</span></td>
+            <td><strong class="statement-en">${en}</strong><span class="muted statement-cn">${cn}</span></td>
             <td class="rating">${scaleHtml(id)}</td>
           </tr>
         `).join("")}
@@ -445,6 +468,7 @@ function renderComplete(screen) {
     <div class="complete">
       <h1>${screen.title}<span class="cn-title">${screen.titleCn}</span></h1>
       <p class="intro">${screen.body}<br>${screen.bodyCn}</p>
+      <button type="button" id="startNewResponse" class="secondary-button">Start a new response / 开始新的答卷</button>
     </div>
   `;
 }
@@ -458,17 +482,17 @@ function optionHtml(type, name, value, en, cn) {
   `;
 }
 
-function scaleHtml(itemId) {
+function scaleHtml(itemId, leftLabel = ["Strongly disagree", "非常不同意"], rightLabel = ["Strongly agree", "非常同意"]) {
   return `
     <div class="scale-row">
-      <span class="scale-end left">Strongly disagree<br>非常不同意</span>
+      <span class="scale-end left">${leftLabel[0]}<br>${leftLabel[1]}</span>
       ${[1, 2, 3, 4, 5].map((value) => `
         <label class="scale-option">
           <input type="radio" name="${itemId}" value="${value}">
           ${value}
         </label>
       `).join("")}
-      <span class="scale-end right">Strongly agree<br>非常同意</span>
+      <span class="scale-end right">${rightLabel[0]}<br>${rightLabel[1]}</span>
     </div>
   `;
 }
@@ -486,14 +510,15 @@ function collectScreen(screen) {
     return Boolean(checked);
   }
   if (screen.type === "task") {
-    const checked = screenEl.querySelector(`input[name="${screen.id}_choice"]:checked`);
+    const checked = screenEl.querySelector(`input[name="${screen.id}_rating"]:checked`);
     const explanation = document.getElementById(`${screen.id}_explanation`).value.trim();
     state.answers[screen.id] = {
-      value: checked ? checked.value : "",
+      rating: checked ? Number(checked.value) : "",
       explanation,
       code: screen.code,
       givenOutput: screen.givenOutput || "",
       errorMessage: screen.errorMessage || "",
+      taskPrompt: screen.instruction,
     };
     return Boolean(checked) && isMeaningfulText(explanation);
   }
@@ -523,7 +548,7 @@ function validate() {
   nextButton.disabled = screen.type === "complete" || !valid || isAdvancing;
   if (!valid) {
     if (screen.type === "task" || screen.type === "open") {
-      validationMessage.textContent = "Please complete the choice and write a brief explanation. / 请完成选择并填写简短解释。";
+      validationMessage.textContent = "Please complete the rating and write a brief explanation. / 请完成评分并填写简短解释。";
     } else if (screen.type === "consent") {
       validationMessage.textContent = "Please tick all consent boxes to continue. / 请勾选所有知情同意选项后继续。";
     } else {
@@ -559,8 +584,9 @@ function restoreChoice(id) {
 
 function restoreTask(id) {
   const answer = state.answers[id] || {};
-  if (answer.value) {
-    const input = screenEl.querySelector(`input[name="${id}_choice"][value="${answer.value}"]`);
+  const savedRating = answer.rating || answer.value;
+  if (savedRating) {
+    const input = screenEl.querySelector(`input[name="${id}_rating"][value="${savedRating}"]`);
     if (input) input.checked = true;
   }
   const textarea = document.getElementById(`${id}_explanation`);
@@ -637,6 +663,14 @@ function loadState() {
 
 function saveState() {
   localStorage.setItem(LOCAL_PROGRESS_KEY, JSON.stringify(state));
+}
+
+function startNewResponse() {
+  localStorage.removeItem(RESPONDENT_ID_KEY);
+  localStorage.removeItem(LOCAL_PROGRESS_KEY);
+  state = loadState();
+  currentIndex = 0;
+  render();
 }
 
 function getOrCreateRespondentId() {

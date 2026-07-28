@@ -311,6 +311,10 @@ render();
 nextButton.addEventListener("click", async () => {
   if (isAdvancing) return;
   const screen = screens[currentIndex];
+  if (screen.type === "complete") {
+    startNewResponse();
+    return;
+  }
   if (!collectScreen(screen)) {
     validate();
     return;
@@ -355,16 +359,16 @@ function render() {
   if (screen.type === "open") renderOpen(screen);
   if (screen.type === "complete") renderComplete(screen);
 
-  nextButton.textContent = screen.type === "complete" ? "Completed" : screen.id === "O" ? "Submit" : "Continue";
-  nextButton.disabled = screen.type === "complete";
+  nextButton.textContent = screen.type === "complete"
+    ? "Start a new response / 开始新的答卷"
+    : screen.id === "O"
+      ? "Submit"
+      : "Continue";
+  nextButton.disabled = false;
   screenEl.querySelectorAll("input, textarea").forEach((el) => {
     el.addEventListener("input", validate);
     el.addEventListener("change", validate);
   });
-  const resetButton = document.getElementById("startNewResponse");
-  if (resetButton) {
-    resetButton.addEventListener("click", startNewResponse);
-  }
   validate();
 }
 
@@ -468,7 +472,6 @@ function renderComplete(screen) {
     <div class="complete">
       <h1>${screen.title}<span class="cn-title">${screen.titleCn}</span></h1>
       <p class="intro">${screen.body}<br>${screen.bodyCn}</p>
-      <button type="button" id="startNewResponse" class="secondary-button">Start a new response / 开始新的答卷</button>
     </div>
   `;
 }
@@ -545,7 +548,7 @@ function collectScreen(screen) {
 function validate() {
   const screen = screens[currentIndex];
   const valid = collectScreen(screen);
-  nextButton.disabled = screen.type === "complete" || !valid || isAdvancing;
+  nextButton.disabled = !valid || isAdvancing;
   if (!valid) {
     if (screen.type === "task" || screen.type === "open") {
       validationMessage.textContent = "Please complete the rating and write a brief explanation. / 请完成评分并填写简短解释。";

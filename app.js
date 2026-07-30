@@ -202,14 +202,32 @@ green`,
         "点击 View in Knowledge World，再点击 index 或 zero-based index，查看相关节点和学习路径。",
       ],
     ],
-    ratingQuestion:
-      "To what extent did the agent and knowledge graph help you understand Python list indexing?",
-    ratingQuestionCn:
-      "智能体及知识图谱在多大程度上帮助你理解 Python 列表索引？",
     scaleLeft: ["Not helpful at all", "完全没有帮助"],
     scaleRight: ["Very helpful", "非常有帮助"],
-    explanationPrompt: "Please explain your rating.",
-    explanationPromptCn: "请解释你的评分。",
+    evaluations: [
+      {
+        id: "agent",
+        question:
+          "To what extent did the agent as a whole help you understand Python list indexing?",
+        questionCn:
+          "智能体整体在多大程度上帮助你理解 Python 列表索引？",
+        explanationPrompt:
+          "Please explain your rating of the agent as a whole.",
+        explanationPromptCn:
+          "请解释你对智能体整体的评分。",
+      },
+      {
+        id: "knowledgeGraph",
+        question:
+          "To what extent did the knowledge graph help you understand the concepts and relationships related to Python list indexing?",
+        questionCn:
+          "知识图谱在多大程度上帮助你理解与 Python 列表索引相关的概念及其关系？",
+        explanationPrompt:
+          "Please explain your rating of the knowledge graph.",
+        explanationPromptCn:
+          "请解释你对知识图谱的评分。",
+      },
+    ],
   },
   {
     id: "T2",
@@ -243,14 +261,32 @@ print(numbers[3])`,
         "点击 View in Knowledge World，再点击 IndexError 或 valid index range，查看相关节点和学习路径。",
       ],
     ],
-    ratingQuestion:
-      "To what extent did the agent and knowledge graph help you diagnose the IndexError?",
-    ratingQuestionCn:
-      "智能体及知识图谱在多大程度上帮助你诊断这个 IndexError？",
     scaleLeft: ["Not helpful at all", "完全没有帮助"],
     scaleRight: ["Very helpful", "非常有帮助"],
-    explanationPrompt: "Please explain your rating.",
-    explanationPromptCn: "请解释你的评分。",
+    evaluations: [
+      {
+        id: "agent",
+        question:
+          "To what extent did the agent as a whole help you diagnose the IndexError?",
+        questionCn:
+          "智能体整体在多大程度上帮助你诊断这个 IndexError？",
+        explanationPrompt:
+          "Please explain your rating of the agent as a whole.",
+        explanationPromptCn:
+          "请解释你对智能体整体的评分。",
+      },
+      {
+        id: "knowledgeGraph",
+        question:
+          "To what extent did the knowledge graph help you understand the concepts and relationships relevant to diagnosing the IndexError?",
+        questionCn:
+          "知识图谱在多大程度上帮助你理解诊断这个 IndexError 所涉及的概念及其关系？",
+        explanationPrompt:
+          "Please explain your rating of the knowledge graph.",
+        explanationPromptCn:
+          "请解释你对知识图谱的评分。",
+      },
+    ],
   },
   {
     id: "P",
@@ -415,14 +451,21 @@ function renderTask(screen) {
         ${screen.instruction ? `<span>${screen.instruction}</span><br><span class="muted">${screen.instructionCn}</span>` : ""}
         <ol>${screen.steps.map(([en, cn]) => `<li>${en}<br><span class="muted">${cn}</span></li>`).join("")}</ol>
       </div>
-      <div class="task-block task-rating">
-        <strong>${screen.ratingQuestion}</strong><span class="muted rating-cn">${screen.ratingQuestionCn}</span>
-        <div class="scale task-scale">${scaleHtml(`${screen.id}_rating`, screen.scaleLeft, screen.scaleRight)}</div>
-      </div>
-      <div class="task-block">
-        <strong>${screen.explanationPrompt}</strong>
-        <span class="muted">${screen.explanationPromptCn}</span>
-        <textarea id="${screen.id}_explanation" placeholder="Please write your explanation here. / 请在此填写解释。"></textarea>
+      <div class="task-evaluations">
+        ${screen.evaluations.map((evaluation) => `
+          <section class="task-evaluation">
+            <div class="task-rating">
+              <strong>${evaluation.question}</strong>
+              <span class="muted rating-cn">${evaluation.questionCn}</span>
+              <div class="scale task-scale">${scaleHtml(`${screen.id}_${evaluation.id}_rating`, screen.scaleLeft, screen.scaleRight)}</div>
+            </div>
+            <div class="task-explanation">
+              <strong>${evaluation.explanationPrompt}</strong>
+              <span class="muted">${evaluation.explanationPromptCn}</span>
+              <textarea id="${screen.id}_${evaluation.id}_explanation" placeholder="Please write your explanation here. / 请在此填写解释。"></textarea>
+            </div>
+          </section>
+        `).join("")}
       </div>
     </section>
   `;
@@ -513,17 +556,30 @@ function collectScreen(screen) {
     return Boolean(checked);
   }
   if (screen.type === "task") {
-    const checked = screenEl.querySelector(`input[name="${screen.id}_rating"]:checked`);
-    const explanation = document.getElementById(`${screen.id}_explanation`).value.trim();
+    const evaluations = {};
+    screen.evaluations.forEach((evaluation) => {
+      const checked = screenEl.querySelector(
+        `input[name="${screen.id}_${evaluation.id}_rating"]:checked`,
+      );
+      const explanation = document
+        .getElementById(`${screen.id}_${evaluation.id}_explanation`)
+        .value.trim();
+      evaluations[evaluation.id] = {
+        rating: checked ? Number(checked.value) : "",
+        explanation,
+      };
+    });
     state.answers[screen.id] = {
-      rating: checked ? Number(checked.value) : "",
-      explanation,
+      evaluations,
       code: screen.code,
       givenOutput: screen.givenOutput || "",
       errorMessage: screen.errorMessage || "",
       taskPrompt: screen.instruction,
     };
-    return Boolean(checked) && isMeaningfulText(explanation);
+    return Object.values(evaluations).every(
+      (evaluation) =>
+        Boolean(evaluation.rating) && isMeaningfulText(evaluation.explanation),
+    );
   }
   if (screen.type === "likert") {
     const values = {};
@@ -550,8 +606,10 @@ function validate() {
   const valid = collectScreen(screen);
   nextButton.disabled = !valid || isAdvancing;
   if (!valid) {
-    if (screen.type === "task" || screen.type === "open") {
-      validationMessage.textContent = "Please complete the rating and write a brief explanation. / 请完成评分并填写简短解释。";
+    if (screen.type === "task") {
+      validationMessage.textContent = "Please rate both the agent and the knowledge graph, and explain both ratings. / 请分别对智能体和知识图谱评分，并解释两个评分。";
+    } else if (screen.type === "open") {
+      validationMessage.textContent = "Please answer both open-ended questions. / 请回答两道开放题。";
     } else if (screen.type === "consent") {
       validationMessage.textContent = "Please tick all consent boxes to continue. / 请勾选所有知情同意选项后继续。";
     } else {
@@ -587,13 +645,21 @@ function restoreChoice(id) {
 
 function restoreTask(id) {
   const answer = state.answers[id] || {};
-  const savedRating = answer.rating || answer.value;
-  if (savedRating) {
-    const input = screenEl.querySelector(`input[name="${id}_rating"][value="${savedRating}"]`);
-    if (input) input.checked = true;
-  }
-  const textarea = document.getElementById(`${id}_explanation`);
-  if (textarea) textarea.value = answer.explanation || "";
+  const screen = screens.find((candidate) => candidate.id === id);
+  if (!screen?.evaluations) return;
+  screen.evaluations.forEach((evaluation) => {
+    const saved = answer.evaluations?.[evaluation.id] || {};
+    if (saved.rating) {
+      const input = screenEl.querySelector(
+        `input[name="${id}_${evaluation.id}_rating"][value="${saved.rating}"]`,
+      );
+      if (input) input.checked = true;
+    }
+    const textarea = document.getElementById(
+      `${id}_${evaluation.id}_explanation`,
+    );
+    if (textarea) textarea.value = saved.explanation || "";
+  });
 }
 
 function restoreLikert(screen) {

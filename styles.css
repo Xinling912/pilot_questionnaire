@@ -204,18 +204,43 @@ h2 {
   color: var(--accent);
 }
 
-.task-rating {
-  margin: 32px 0 26px;
+.task-evaluations {
+  display: grid;
+  gap: 24px;
+  margin-top: 32px;
+}
+
+.task-evaluation {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 20px 22px;
   background: var(--accent-soft);
 }
 
+.task-rating {
+  margin: 0;
+}
+
 .task-rating .rating-cn {
   display: block;
   margin: 4px 0 12px;
   line-height: 1.35;
+}
+
+.task-explanation {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.task-explanation strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--accent);
+}
+
+.task-explanation textarea {
+  background: #fff;
 }
 
 .task-scale {
@@ -496,8 +521,12 @@ textarea {
     align-items: end;
   }
 
-  .task-rating {
-    margin: 28px 0 24px;
+  .task-evaluations {
+    gap: 18px;
+    margin-top: 28px;
+  }
+
+  .task-evaluation {
     padding: 14px;
   }
 
